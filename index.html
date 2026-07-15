@@ -336,6 +336,27 @@
   </div>
 </div>
 
+<!-- ✅ SUCCESS SCREEN — obvious confirmation it went through -->
+<div id="done" class="hidden" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center">
+  <div style="max-width:440px">
+    <div style="font-size:56px;line-height:1;margin-bottom:18px">✅</div>
+    <h1 style="font-size:26px;margin:0 0 10px;letter-spacing:-.015em">Sent to Hayes.</h1>
+    <p style="color:var(--ink-2);margin:0 0 6px">Your client info went through to the <b data-lane>Smart Gov Supply</b> account.</p>
+    <p style="color:var(--ink-3);font-size:14px;margin:0 0 24px">Hayes is on it — sourcing vendor pricing and building the quote as a draft. You'll get an email to review. Nothing goes to the customer without Joe's approval.</p>
+    <button class="btn" type="button" onclick="location.reload()">Submit another client</button>
+  </div>
+</div>
+
+<!-- Hidden static form so Netlify detects the fields at build time (required for Netlify Forms) -->
+<form name="client-intake" data-netlify="true" netlify-honeypot="bot-field" hidden>
+  <input type="hidden" name="form-name" value="client-intake">
+  <input name="bot-field"><input name="lane"><input name="laneLabel"><input name="priority">
+  <input name="name"><input name="org"><input name="email"><input name="phone">
+  <textarea name="need"></textarea><textarea name="goal"></textarea>
+  <input name="due"><input name="budget"><textarea name="shipTo"></textarea>
+  <input name="images"><input name="submittedAt">
+</form>
+
 <script>
 (() => {
   "use strict";
@@ -476,6 +497,17 @@
     ].join("\n");
   }
 
+  // Netlify Forms: a real one-click SEND. The form is detected at build (hidden static form below),
+  // and this POSTs form-encoded to "/" with form-name — Netlify captures it, Hayes polls + fires the
+  // pipeline routed to the lane's sub-account. On success → the ✅ success screen. If there's no
+  // backend yet (plain GitHub Pages) the POST fails and we fall back to the copy panel — graceful.
+  const NETLIFY_FORM = "client-intake";
+  const enc = (obj) => Object.keys(obj).map(k => encodeURIComponent(k) + "=" + encodeURIComponent(obj[k])).join("&");
+  // ONLY attempt the real POST on the actual backend. On plain GitHub Pages a POST to "/" returns the
+  // page with 200 — which would fake a "success" screen while capturing nothing. So github.io → copy
+  // fallback (honest); netlify/custom-domain → real send. No false confirmations.
+  const HAS_BACKEND = !/github\.io$/i.test(location.hostname);
+
   $("submit").addEventListener("click", async () => {
     const p = payload();
     if (!p.contact.name || !p.need){
@@ -485,17 +517,31 @@
     }
     say("Sending…");
 
-    if (ENDPOINT){
+    // flatten for the form post (Netlify stores named fields)
+    const fields = {
+      "form-name": NETLIFY_FORM,
+      lane: p.lane, laneLabel: p.laneLabel, priority: p.priority,
+      name: p.contact.name, org: p.contact.org, email: p.contact.email, phone: p.contact.phone,
+      need: p.need, goal: p.goal, due: p.due, budget: p.budget, shipTo: p.shipTo,
+      images: String(p.images.length), submittedAt: p.submittedAt,
+    };
+    if (HAS_BACKEND) {
       try {
-        const r = await fetch(ENDPOINT, {
-          method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(p),
+        const r = await fetch("/", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: enc(fields),
         });
         if (!r.ok) throw new Error("HTTP " + r.status);
-        say("Sent. Hayes is on it — you'll get an email with vendor prices.", "ok");
-        $("f").reset(); images.length = 0; render();
+        // ✅ real success — show the confirmation screen
+        $("app").classList.add("hidden");
+        $("bar").classList.add("hidden");
+        $("done").querySelector("[data-lane]").textContent = p.laneLabel;
+        $("done").classList.remove("hidden");
+        window.scrollTo(0, 0);
         return;
       } catch (e) {
-        say("Couldn't reach Hayes (" + e.message + "). Falling back to email…", "err");
+        say("Send hit a snag — use Copy below and send it to Hayes.", "err");
       }
     }
 
