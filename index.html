@@ -1,0 +1,536 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>Client Intake — Smart Services</title>
+<style>
+  /* ── tokens ───────────────────────────────────────────────────────────── */
+  :root{
+    --bg:#F4F5F3; --panel:#FFFFFF; --panel-2:#ECEEEA;
+    --ink:#141A18; --ink-2:#4A544F; --ink-3:#7C8781;
+    --line:#D8DCD6; --line-2:#C3C9C0;
+    --amber:#B4702A; --amber-soft:#F3E4CF;
+    --teal:#2C6B64;
+    --ok:#3B7D53; --warn:#B4702A; --crit:#B03A2E;
+    --focus:#2C6B64;
+    --shadow:0 1px 2px rgba(20,26,24,.06),0 8px 24px -12px rgba(20,26,24,.14);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0E1311; --panel:#161C1A; --panel-2:#1E2523;
+      --ink:#E9EDEA; --ink-2:#A3ADA8; --ink-3:#6E7873;
+      --line:#28312E; --line-2:#374240;
+      --amber:#E0A159; --amber-soft:#3A2C19;
+      --teal:#5FA79E;
+      --ok:#5FA873; --warn:#E0A159; --crit:#D9695C;
+      --focus:#5FA79E;
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0E1311; --panel:#161C1A; --panel-2:#1E2523;
+    --ink:#E9EDEA; --ink-2:#A3ADA8; --ink-3:#6E7873;
+    --line:#28312E; --line-2:#374240;
+    --amber:#E0A159; --amber-soft:#3A2C19;
+    --teal:#5FA79E;
+    --ok:#5FA873; --warn:#E0A159; --crit:#D9695C;
+    --focus:#5FA79E;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6);
+  }
+  :root[data-theme="light"]{
+    --bg:#F4F5F3; --panel:#FFFFFF; --panel-2:#ECEEEA;
+    --ink:#141A18; --ink-2:#4A544F; --ink-3:#7C8781;
+    --line:#D8DCD6; --line-2:#C3C9C0;
+    --amber:#B4702A; --amber-soft:#F3E4CF;
+    --teal:#2C6B64;
+    --ok:#3B7D53; --warn:#B4702A; --crit:#B03A2E;
+    --focus:#2C6B64;
+    --shadow:0 1px 2px rgba(20,26,24,.06),0 8px 24px -12px rgba(20,26,24,.14);
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace}
+
+  /* ── passphrase gate ──────────────────────────────────────────────────── */
+  #gate{
+    position:fixed; inset:0; z-index:99; background:var(--bg);
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  #gate .box{width:100%; max-width:380px; text-align:left}
+  #gate .lock{
+    font-family:ui-monospace,monospace; font-size:11px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--amber); margin-bottom:14px;
+  }
+  #gate h1{font-size:26px; line-height:1.2; margin:0 0 6px; letter-spacing:-.015em}
+  #gate p{margin:0 0 20px; color:var(--ink-2); font-size:14px}
+  #gate .row{display:flex; gap:8px}
+  #gateErr{color:var(--crit); font-size:13px; min-height:19px; margin-top:10px}
+
+  input,textarea,select{
+    width:100%; padding:11px 13px; background:var(--panel); color:var(--ink);
+    border:1px solid var(--line-2); border-radius:7px; font:inherit; outline:none;
+  }
+  textarea{resize:vertical; line-height:1.5}
+  input:focus,textarea:focus,select:focus{border-color:var(--focus); box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 18%,transparent)}
+  button{font:inherit; cursor:pointer; border-radius:7px; border:1px solid transparent}
+  button:focus-visible{outline:2px solid var(--focus); outline-offset:2px}
+  .btn{
+    background:var(--ink); color:var(--bg); padding:11px 18px; font-weight:600;
+    border:1px solid var(--ink);
+  }
+  .btn:hover{opacity:.88}
+  .btn-amber{background:var(--amber); border-color:var(--amber); color:#fff}
+  :root[data-theme="dark"] .btn-amber, @media(prefers-color-scheme:dark){.btn-amber{color:#1A1207}}
+
+  /* ── shell ────────────────────────────────────────────────────────────── */
+  .wrap{max-width:760px; margin:0 auto; padding:28px 20px 140px}
+  header{display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:26px}
+  .eyebrow{
+    font-family:ui-monospace,monospace; font-size:11px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--amber);
+  }
+  h1.title{font-size:30px; margin:6px 0 0; letter-spacing:-.02em; text-wrap:balance}
+  .sub{color:var(--ink-2); font-size:14px; margin:8px 0 0; max-width:62ch}
+
+  /* what happens next — a real pipeline, so the numbering carries meaning */
+  .pipe{
+    display:flex; gap:0; margin:22px 0 30px; border:1px solid var(--line);
+    border-radius:9px; overflow:hidden; background:var(--panel);
+  }
+  .pipe div{
+    flex:1; padding:10px 12px; font-size:12px; color:var(--ink-2);
+    border-right:1px solid var(--line); display:flex; gap:7px; align-items:center;
+  }
+  .pipe div:last-child{border-right:0}
+  .pipe b{font-family:ui-monospace,monospace; color:var(--amber); font-size:11px}
+  @media(max-width:640px){ .pipe{flex-direction:column} .pipe div{border-right:0;border-bottom:1px solid var(--line)} }
+
+  fieldset{
+    border:1px solid var(--line); border-radius:11px; background:var(--panel);
+    padding:20px; margin:0 0 18px; box-shadow:var(--shadow);
+  }
+  legend{
+    font-family:ui-monospace,monospace; font-size:11px; letter-spacing:.12em;
+    text-transform:uppercase; color:var(--ink-3); padding:0 8px;
+  }
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+  label{display:block; font-size:13px; font-weight:600; margin:0 0 6px; color:var(--ink)}
+  .hint{font-size:12px; color:var(--ink-3); margin:6px 0 0; font-weight:400}
+  .field{margin-bottom:14px}
+  .field:last-child{margin-bottom:0}
+  .req{color:var(--crit)}
+
+  /* lane selector — the first decision, because it routes everything downstream */
+  .lane{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  @media(max-width:600px){.lane{grid-template-columns:1fr}}
+  .lane input{position:absolute; opacity:0; width:0; height:0}
+  .lane label{
+    margin:0; padding:14px 15px; border:1.5px solid var(--line-2); border-radius:9px;
+    cursor:pointer; background:var(--panel-2); display:block; transition:border-color .12s,background .12s;
+  }
+  .lane label b{display:block; font-size:15px; margin-bottom:3px}
+  .lane label span{display:block; font-size:12px; color:var(--ink-3); font-weight:400; line-height:1.45}
+  .lane input:checked + label{border-color:var(--amber); background:var(--amber-soft)}
+  .lane input:checked + label b{color:var(--amber)}
+  .lane input:focus-visible + label{outline:2px solid var(--focus); outline-offset:2px}
+
+  /* priority */
+  .prio{display:flex; gap:8px; flex-wrap:wrap}
+  .prio input{position:absolute; opacity:0; width:0; height:0}
+  .prio label{
+    margin:0; padding:8px 14px; border:1px solid var(--line-2); border-radius:99px;
+    cursor:pointer; font-size:13px; background:var(--panel-2); font-weight:600;
+  }
+  .prio input:checked + label{background:var(--amber); border-color:var(--amber); color:#fff}
+  .prio input:focus-visible + label{outline:2px solid var(--focus); outline-offset:2px}
+
+  /* dropzone */
+  #drop{
+    border:1.5px dashed var(--line-2); border-radius:9px; padding:22px;
+    text-align:center; color:var(--ink-3); font-size:14px; cursor:pointer;
+    background:var(--panel-2); transition:border-color .12s,background .12s;
+  }
+  #drop.hot{border-color:var(--amber); background:var(--amber-soft); color:var(--ink)}
+  #thumbs{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px}
+  .thumb{position:relative; width:74px; height:74px; border-radius:7px; overflow:hidden; border:1px solid var(--line-2)}
+  .thumb img{width:100%; height:100%; object-fit:cover; display:block}
+  .thumb button{
+    position:absolute; top:2px; right:2px; width:19px; height:19px; padding:0;
+    background:rgba(0,0,0,.68); color:#fff; border-radius:5px; font-size:12px; line-height:1;
+  }
+
+  /* submit bar */
+  .bar{
+    position:fixed; left:0; right:0; bottom:0; background:var(--panel);
+    border-top:1px solid var(--line); padding:12px 20px;
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    box-shadow:0 -6px 20px -12px rgba(0,0,0,.3);
+  }
+  .bar .inner{max-width:760px; margin:0 auto; width:100%; display:flex; align-items:center; justify-content:space-between; gap:14px}
+  #status{font-size:13px; color:var(--ink-2)}
+  #status.ok{color:var(--ok); font-weight:600}
+  #status.err{color:var(--crit); font-weight:600}
+
+  .note{
+    margin-top:22px; padding:13px 15px; border-left:3px solid var(--teal);
+    background:var(--panel); border-radius:0 8px 8px 0; font-size:13px; color:var(--ink-2);
+  }
+  .hidden{display:none !important}
+  @media (prefers-reduced-motion:reduce){*{transition:none !important; animation:none !important}}
+</style>
+
+<!-- ── PASSPHRASE GATE ─────────────────────────────────────────────────── -->
+<div id="gate">
+  <div class="box">
+    <div class="lock mono">▚ Restricted — Moe · Joe · Hayes</div>
+    <h1>Client Intake</h1>
+    <p>Enter the shared passphrase to continue.</p>
+    <div class="row">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase">
+      <button class="btn" id="go">Enter</button>
+    </div>
+    <div id="gateErr" role="alert"></div>
+  </div>
+</div>
+
+<!-- ── PORTAL ──────────────────────────────────────────────────────────── -->
+<div class="wrap hidden" id="app">
+  <header>
+    <div>
+      <div class="eyebrow mono">Smart Services — Ops</div>
+      <h1 class="title">Dump everything you know about the client.</h1>
+      <p class="sub">Anything you give me here I act on. Partial is fine — a name and a rough
+      description beats waiting until you have the full picture.</p>
+    </div>
+  </header>
+
+  <!-- numbered because it IS a sequence: this is what happens after you hit send -->
+  <div class="pipe" aria-label="What happens after you submit">
+    <div><b>01</b> I'm pinged</div>
+    <div><b>02</b> Cross-ref Joe's email + GHL</div>
+    <div><b>03</b> Source vendor prices</div>
+    <div><b>04</b> Draft quote in GHL</div>
+    <div><b>05</b> Joe approves &amp; sends</div>
+  </div>
+
+  <form id="f" novalidate>
+    <fieldset id="laneSet">
+      <legend>Which business</legend>
+      <div class="lane" role="radiogroup" aria-label="Which business is this client for?">
+        <input type="radio" name="lane" id="lgov" value="gov" checked>
+        <label for="lgov">
+          <b>Smart Gov Supply</b>
+          <span>Agencies, bases, federal &amp; institutional buyers. Quotes, POs, vendor sourcing.</span>
+        </label>
+        <input type="radio" name="lane" id="lsmd" value="smd">
+        <label for="lsmd">
+          <b>Smart MD</b>
+          <span>Providers, med-spas, telehealth &amp; research clients.</span>
+        </label>
+      </div>
+      <p class="hint" id="laneHint">Contact and quote go into the <b>Smart Gov Supply</b> sub-account.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Who</legend>
+      <div class="grid">
+        <div class="field">
+          <label for="name">Contact name <span class="req">*</span></label>
+          <input id="name" name="name" required autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="org">Business / agency</label>
+          <input id="org" name="org" autocomplete="off" placeholder="e.g. CBP — Boulevard Station">
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="off">
+          <p class="hint">If you have it. I never guess an address — a wrong one bounces and burns the domain.</p>
+        </div>
+        <div class="field">
+          <label for="phone">Phone</label>
+          <input id="phone" name="phone" autocomplete="off">
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>What they need</legend>
+      <div class="field">
+        <label for="need">Everything you know <span class="req">*</span></label>
+        <textarea id="need" name="need" rows="8" required
+          placeholder="Items, quantities, specs, brand names they mentioned, ship-to addresses, what they said on the call, what they're really trying to solve…"></textarea>
+        <p class="hint">Paste raw. Emails, texts, notes — I'll pull the line items out. Don't tidy it up for me.</p>
+      </div>
+      <div class="field">
+        <label for="goal">Objective — what does winning look like?</label>
+        <textarea id="goal" name="goal" rows="3"
+          placeholder="e.g. Beat their current supplier on delivery, not price. Or: land the reorder, the first order is just the door."></textarea>
+      </div>
+      <div class="grid">
+        <div class="field">
+          <label for="due">Needed by</label>
+          <input id="due" name="due" type="date">
+        </div>
+        <div class="field">
+          <label for="budget">Budget / target price</label>
+          <input id="budget" name="budget" placeholder="e.g. under $1,200, or unknown">
+        </div>
+      </div>
+      <div class="field">
+        <label for="shipto">Ship-to</label>
+        <textarea id="shipto" name="shipto" rows="2" placeholder="One per line if there are several sites."></textarea>
+        <p class="hint">Multiple sites change the sourcing a lot — freight per drop is usually where the margin hides.</p>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Attachments</legend>
+      <div class="field">
+        <div id="drop" tabindex="0" role="button" aria-label="Add images">
+          Drop images here, or click to choose — POs, quotes, spec sheets, photos of the item
+        </div>
+        <input id="file" type="file" accept="image/*" multiple class="hidden">
+        <div id="thumbs"></div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Priority</legend>
+      <div class="prio" role="radiogroup" aria-label="Priority">
+        <input type="radio" name="prio" id="p1" value="Hot — quote today"><label for="p1">Hot — quote today</label>
+        <input type="radio" name="prio" id="p2" value="Normal" checked><label for="p2">Normal</label>
+        <input type="radio" name="prio" id="p3" value="Background — no rush"><label for="p3">Background</label>
+      </div>
+    </fieldset>
+
+    <div class="note">
+      <b>What I will not do:</b> send anything to the customer. Every quote lands in GHL as a
+      <b>draft</b>. Joe reviews the price and sends it himself — always.
+    </div>
+  </form>
+
+  <!-- written by the submit handler; a copyable handoff that works even inside a sandboxed frame -->
+  <fieldset id="out" class="hidden" style="margin-top:20px">
+    <legend>Step 2 — send it to Hayes</legend>
+    <p style="margin:0 0 4px; font-weight:600; font-size:16px">Tap <span style="color:var(--amber)">Copy</span>, then send it to Hayes.</p>
+    <p class="hint" style="margin:0 0 12px">
+      Text it to the team line, or paste it into your Hayes chat — either reaches me. I'll pull up the client
+      in email + GHL, source vendor prices, and build the quote as a <b>draft</b>. Nothing goes to the customer.
+    </p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px">
+      <button type="button" class="btn btn-amber" id="copyBtn" style="font-size:16px; padding:13px 22px">📋 Copy</button>
+      <a class="btn" id="smsLink" href="#" style="text-decoration:none; display:inline-block; padding:13px 18px">💬 Text it to Hayes</a>
+    </div>
+    <textarea id="outText" rows="13" readonly aria-label="Intake summary — copy this" class="mono" style="font-size:13px"></textarea>
+    <p class="hint" id="imgNote" style="color:var(--warn)"></p>
+  </fieldset>
+</div>
+
+<div class="bar hidden" id="bar">
+  <div class="inner">
+    <div id="status">Ready.</div>
+    <button class="btn btn-amber" id="submit" type="button">Send to Hayes</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ── Transport. Set ENDPOINT to go fully automatic (images included).
+  //    Empty => fallback: copy a structured block + open a pre-filled email to the
+  //    Gov inbox, which the inbox-watcher already picks up. Works with zero setup.
+  const ENDPOINT = "";
+  const TEAM_SMS = "+15622653813";   // SGS line — texts here are captured for Hayes
+
+  // The lane decides which GHL sub-account the contact + quote land in, and which inbox the
+  // fallback email routes to. Lanes never cross — that rule exists for compliance reasons
+  // (Gov and the RUO/telehealth side stay walled), and mixing them is a real problem, not a tidiness one.
+  const LANES = {
+    gov: {
+      label: "Smart Gov Supply",
+      inbox: "joey@smartgovsupply.com",
+      sub:   "Smart Gov Supply sub-account",
+    },
+    smd: {
+      label: "Smart MD",
+      inbox: "info@smartmbservices.com",
+      sub:   "Smart MD sub-account",
+    },
+  };
+  const lane = () => (document.querySelector('input[name=lane]:checked') || {}).value || "gov";
+
+  // SHA-256 of the shared passphrase. The plaintext is never in this file.
+  const PASS_HASH = "e03af0316a8ce928a34b6392025715cf2e0e855623aa8e79c68d7e071bcc36af";
+
+  const $ = (id) => document.getElementById(id);
+  const gate = $("gate"), app = $("app"), bar = $("bar");
+
+  // ── gate ──────────────────────────────────────────────────────────────
+  async function sha256(s){
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join("");
+  }
+  function unlock(){
+    gate.remove();
+    app.classList.remove("hidden");
+    bar.classList.remove("hidden");
+    $("name").focus();
+  }
+  async function tryPass(){
+    const v = $("pw").value.trim();
+    if (!v) return;
+    if (await sha256(v) === PASS_HASH){
+      try { sessionStorage.setItem("sv_portal","1"); } catch {}
+      unlock();
+    } else {
+      $("gateErr").textContent = "Not the passphrase. Ask Moe or Hayes.";
+      $("pw").select();
+    }
+  }
+  $("go").addEventListener("click", tryPass);
+  $("pw").addEventListener("keydown", e => { if (e.key === "Enter") tryPass(); });
+  try { if (sessionStorage.getItem("sv_portal") === "1") unlock(); } catch {}
+
+  // ── images ────────────────────────────────────────────────────────────
+  const images = [];
+  const drop = $("drop"), fileIn = $("file"), thumbs = $("thumbs");
+
+  function render(){
+    thumbs.textContent = "";
+    images.forEach((im, i) => {
+      const d = document.createElement("div");
+      d.className = "thumb";
+      const img = document.createElement("img");
+      img.src = im.data; img.alt = im.name;
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = "×"; b.title = "Remove " + im.name;
+      b.addEventListener("click", () => { images.splice(i,1); render(); });
+      d.append(img,b); thumbs.append(d);
+    });
+  }
+  function add(files){
+    [...files].filter(f => f.type.startsWith("image/")).forEach(f => {
+      const r = new FileReader();
+      r.onload = () => { images.push({ name:f.name, type:f.type, data:r.result }); render(); };
+      r.readAsDataURL(f);
+    });
+  }
+  drop.addEventListener("click", () => fileIn.click());
+  drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileIn.click(); } });
+  fileIn.addEventListener("change", e => add(e.target.files));
+  ["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("hot"); }));
+  ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("hot"); }));
+  drop.addEventListener("drop", e => add(e.dataTransfer.files));
+
+  // ── submit ────────────────────────────────────────────────────────────
+  const status = $("status");
+  function say(msg, cls){ status.textContent = msg; status.className = cls || ""; }
+
+  // reflect the routing back to the user — no surprises about where the contact lands
+  const laneHint = $("laneHint");
+  document.querySelectorAll('input[name=lane]').forEach(r => r.addEventListener("change", () => {
+    laneHint.innerHTML = "Contact and quote go into the <b>" + LANES[lane()].label + "</b> sub-account.";
+  }));
+
+  function payload(){
+    const g = (id) => $(id).value.trim();
+    const L = lane();
+    return {
+      submittedAt: new Date().toISOString(),
+      lane: L,
+      laneLabel: LANES[L].label,
+      priority: (document.querySelector('input[name=prio]:checked') || {}).value || "Normal",
+      contact: { name:g("name"), org:g("org"), email:g("email"), phone:g("phone") },
+      need: g("need"), goal: g("goal"), due: g("due"), budget: g("budget"), shipTo: g("shipto"),
+      images: images.map(i => ({ name:i.name, type:i.type, data:i.data })),
+    };
+  }
+
+  function asText(p){
+    return [
+      "CLIENT INTAKE",
+      "",
+      "LANE:     " + p.laneLabel + "  [" + p.lane + "]",
+      "",
+      "Contact:  " + p.contact.name + (p.contact.org ? "  —  " + p.contact.org : ""),
+      "Email:    " + (p.contact.email || "(not given)"),
+      "Phone:    " + (p.contact.phone || "(not given)"),
+      "Priority: " + p.priority,
+      "Needed:   " + (p.due || "(not given)"),
+      "Budget:   " + (p.budget || "(not given)"),
+      "",
+      "WHAT THEY NEED",
+      p.need,
+      "",
+      "OBJECTIVE",
+      p.goal || "(not given)",
+      "",
+      "SHIP-TO",
+      p.shipTo || "(not given)",
+      "",
+      "Images attached: " + p.images.length,
+    ].join("\n");
+  }
+
+  $("submit").addEventListener("click", async () => {
+    const p = payload();
+    if (!p.contact.name || !p.need){
+      say("Contact name and what they need are required.", "err");
+      (!p.contact.name ? $("name") : $("need")).focus();
+      return;
+    }
+    say("Sending…");
+
+    if (ENDPOINT){
+      try {
+        const r = await fetch(ENDPOINT, {
+          method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(p),
+        });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        say("Sent. Hayes is on it — you'll get an email with vendor prices.", "ok");
+        $("f").reset(); images.length = 0; render();
+        return;
+      } catch (e) {
+        say("Couldn't reach Hayes (" + e.message + "). Falling back to email…", "err");
+      }
+    }
+
+    // NO programmatic mailto/navigation here: this page may run inside a sandboxed frame, where a
+    // top-level navigation is blocked outright ("This content is blocked"). Hand the text back
+    // instead — copy button + a real anchor the user clicks. Both survive the sandbox.
+    const text = asText(p);
+    const subj = "CLIENT INTAKE [" + p.lane.toUpperCase() + "] — " + p.contact.name
+               + (p.contact.org ? " (" + p.contact.org + ")" : "");
+
+    $("outText").value = text;
+    // sms: link is a USER-TAPPED anchor (not a programmatic navigation) so the sandbox permits it;
+    // on a phone it opens Messages pre-filled to the team line. On desktop it's a no-op — Copy is the path.
+    $("smsLink").href = "sms:" + TEAM_SMS + "?body=" + encodeURIComponent(text);
+    $("imgNote").textContent = images.length
+      ? "Your " + images.length + " image(s) don't attach on this step — send them to Hayes separately with the text."
+      : "";
+    $("out").classList.remove("hidden");
+    $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+
+    let copied = false;
+    try { await navigator.clipboard.writeText(text); copied = true; } catch {}
+    say(copied ? "Copied. Paste it to Hayes." : "Ready below — hit Copy, then paste it to Hayes.", "ok");
+  });
+
+  $("copyBtn").addEventListener("click", async () => {
+    const ta = $("outText");
+    try {
+      await navigator.clipboard.writeText(ta.value);
+    } catch {
+      ta.removeAttribute("readonly"); ta.select(); document.execCommand("copy"); ta.setAttribute("readonly","");
+    }
+    $("copyBtn").textContent = "Copied ✓";
+    setTimeout(() => { $("copyBtn").textContent = "Copy"; }, 1600);
+  });
+})();
+</script>
+</html>
